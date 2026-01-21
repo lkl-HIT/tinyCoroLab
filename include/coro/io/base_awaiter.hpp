@@ -12,7 +12,7 @@ namespace coro::io::detail
 class base_io_awaiter
 {
 public:
-    base_io_awaiter() noexcept : m_urs(coro::detail::local_engine().get_free_urs())
+    base_io_awaiter() noexcept : m_urs(coro::detail::local_engine().get_free_urs())//获取sqe
     {
         // TODO: you should no-block wait when get_free_urs return nullptr,
         // this means io submit rate is too high.
@@ -26,8 +26,8 @@ public:
     auto await_resume() noexcept -> int32_t { return m_info.result; }
 
 protected:
-    io_info             m_info;
-    coro::uring::ursptr m_urs;
+    io_info             m_info;//自定义结构体，设置好上层协程的句柄和一些上下文信息
+    coro::uring::ursptr m_urs;//获得一个sqe
 };
 
 }; // namespace coro::io::detail

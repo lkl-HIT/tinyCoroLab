@@ -47,7 +47,7 @@ public:
     {
         // don't need to set m_para
         memset(&m_para, 0, sizeof(m_para));
-
+//内核轮询模式-内核启动专门的线程来查询任务队列
 #ifdef ENABLE_SQPOOL
         m_para.flags |= IORING_SETUP_SQPOLL;
         m_para.sq_thread_idle = config::kSqthreadIdle;
@@ -60,13 +60,14 @@ public:
             std::exit(1);
         }
 
-        res = io_uring_register_eventfd(&m_uring, m_efd);
+        res = io_uring_register_eventfd(&m_uring, m_efd);//注册eventfd，完成任务自动写
         if (res != 0)
         {
             log::error("uring_proxy bind event_fd to uring failed");
             std::exit(1);
         }
 
+        //固定任务描述符-这部分先不看吧-相当于直接保存了某些频繁访问文件的文件指针，之前-fd-文件描述符表-文件指针
         if constexpr (config::kEnableFixfd)
         {
             m_fds.init();
@@ -110,7 +111,7 @@ public:
             }
         }
 
-        io_uring_queue_exit(&m_uring);
+        io_uring_queue_exit(&m_uring);//释放所有iouring资源
     }
 
     /**
@@ -121,6 +122,7 @@ public:
      * @return true
      * @return false
      */
+    //查看是否有完成队列
     auto peek_uring() noexcept -> bool
     {
         urcptr cqe{nullptr};
@@ -140,11 +142,11 @@ public:
         urcptr cqe;
         if (num == 1) [[likely]]
         {
-            io_uring_wait_cqe(&m_uring, &cqe);
+            io_uring_wait_cqe(&m_uring, &cqe);//阻塞等待1个
         }
         else
         {
-            io_uring_wait_cqe_nr(&m_uring, &cqe, num);
+            io_uring_wait_cqe_nr(&m_uring, &cqe, num);//阻塞等待num个
         }
     }
 
@@ -153,7 +155,7 @@ public:
      *
      * @param cqe
      */
-    inline auto seen_cqe_entry(urcptr cqe) noexcept -> void CORO_INLINE
+    inline auto seen_cqe_entry(urcptr cqe) noexcept -> void CORO_INLINE//复用完成队列
     {
         io_uring_cqe_seen(&m_uring, cqe);
     }
@@ -190,19 +192,19 @@ public:
         urcptr   cqe;
         unsigned head;
         unsigned i = 0;
-        io_uring_for_each_cqe(&m_uring, head, cqe)
+        io_uring_for_each_cqe(&m_uring, head, cqe)//遍历cqe并批量处理
         {
             f(cqe);
             i++;
         };
-        if (mark_finish)
+        if (mark_finish)//批量标记已处理
         {
-            cq_advance(i);
+            cq_advance(i);//一次性告诉内核“前面这 i 个 CQE 我都处理完
         }
         return i;
     }
 
-    auto wait_eventfd() noexcept -> uint64_t
+    auto wait_eventfd() noexcept -> uint64_t //阻塞读eventfd来知道有几个已完成任务
     {
         uint64_t u;
         auto     ret = eventfd_read(m_efd, &u);
@@ -217,12 +219,12 @@ public:
      * @param num
      * @return int CORO_INLINE
      */
-    inline auto peek_batch_cqe(urcptr* cqes, unsigned int num) noexcept -> int CORO_INLINE
+    inline auto peek_batch_cqe(urcptr* cqes, unsigned int num) noexcept -> int CORO_INLINE//指向指针的指针->指针数组
     {
-        return io_uring_peek_batch_cqe(&m_uring, cqes, num);
-    }
+        return io_uring_peek_batch_cqe(&m_uring, cqes, num);    //批量获取 io_uring 完成队列（CQ）中的已完成事件（CQE）指针
+    }   //返回实际数量
 
-    inline auto write_eventfd(uint64_t num) noexcept -> void CORO_INLINE
+    inline auto write_eventfd(uint64_t num) noexcept -> void CORO_INLINE//唤醒用吧
     {
         auto ret = eventfd_write(m_efd, num);
         assert(ret != -1 && "eventfd write error");

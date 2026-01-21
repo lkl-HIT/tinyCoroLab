@@ -13,7 +13,8 @@
 #include <atomic>
 
 #include "coro/detail/types.hpp"
-
+#include "coro/context.hpp"
+#include "coro/comp/event.hpp"
 namespace coro
 {
 /**
@@ -35,18 +36,33 @@ namespace coro
 // TODO[lab4b]: This latch is an example to make complie success,
 // You should delete it and add your implementation, I don't care what you do,
 // but keep the function count_down() and wait()'s declaration same with example.
+using event_t = event<>;
+class wait_group;
+
 class latch
 {
+    friend class wait_group;
 public:
-    latch(std::uint64_t count) noexcept {}
+    
+    latch(std::uint64_t count) noexcept : m_count(count), m_ev(count <= 0) {}
     latch(const latch&)                    = delete;
     latch(latch&&)                         = delete;
     auto operator=(const latch&) -> latch& = delete;
     auto operator=(latch&&) -> latch&      = delete;
 
-    auto count_down() noexcept -> void {}
+    auto count_down() noexcept -> void
+    {
+        if (m_count.fetch_sub(1, std::memory_order::acq_rel) <= 1)
+        {
+            m_ev.set();
+        }
+    }
 
-    auto wait() noexcept -> detail::noop_awaiter { return {}; }
+    auto wait() noexcept -> event_t::awaiter_base { return m_ev.wait(); }
+
+private:
+    std::atomic<std::int64_t> m_count;
+    event_t                   m_ev;
 };
 
 /**

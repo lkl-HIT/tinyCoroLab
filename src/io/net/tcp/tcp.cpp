@@ -11,7 +11,7 @@ tcp_server::tcp_server(const char* addr, int port) noexcept
     m_listenfd = socket(AF_INET, SOCK_STREAM, 0);
     assert(m_listenfd != -1);
 
-    coro::utils::set_fd_noblock(m_listenfd);
+    coro::utils::set_fd_noblock(m_listenfd);//异步或事件驱动-不会阻塞主线程
 
     memset(&m_servaddr, 0, sizeof(m_servaddr));
     m_servaddr.sin_family = AF_INET;
@@ -35,7 +35,7 @@ tcp_server::tcp_server(const char* addr, int port) noexcept
         std::exit(1);
     }
 
-    if (listen(m_listenfd, ::coro::config::kBacklog) != 0)
+    if (listen(m_listenfd, ::coro::config::kBacklog) != 0)//表示监听队列的最大长度
     {
         log::error("server listen error");
         std::exit(1);
@@ -47,7 +47,7 @@ tcp_server::tcp_server(const char* addr, int port) noexcept
 
 tcp_accept_awaiter tcp_server::accept(int io_flags) noexcept
 {
-    return tcp_accept_awaiter(m_listenfd, io_flags, m_sqe_flag);
+    return tcp_accept_awaiter(m_listenfd, io_flags, m_sqe_flag);//异步接受客户端的连接，一个协程挂起点
 }
 
 tcp_client::tcp_client(const char* addr, int port) noexcept
@@ -80,7 +80,7 @@ tcp_client::tcp_client(const char* addr, int port) noexcept
 
 tcp_connect_awaiter tcp_client::connect() noexcept
 {
-    return tcp_connect_awaiter(m_clientfd, (sockaddr*)&m_servaddr, sizeof(m_servaddr));
+    return tcp_connect_awaiter(m_clientfd, (sockaddr*)&m_servaddr, sizeof(m_servaddr));//绑定并连接到对端
 }
 
 }; // namespace coro::io::net::tcp

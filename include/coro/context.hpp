@@ -51,6 +51,8 @@ using detail::linfo;
 
 using engine = detail::engine;
 
+using stop_cb = std::function<void()>;
+
 class scheduler;
 
 /**
@@ -93,7 +95,7 @@ public:
     inline auto submit_task(task<void>&& task) noexcept -> void
     {
         auto handle = task.handle();
-        task.detach();
+        task.detach();//一定要detach防止析构
         this->submit_task(handle);
     }
 
@@ -137,13 +139,22 @@ public:
     [[CORO_TEST_USED(lab2b)]] auto run(stop_token token) noexcept -> void;
 
     // TODO[lab2b]: Add more function if you need
+    auto process_work() noexcept->void;
+
+    inline auto poll_work() noexcept->void { m_engine.poll_submit();}
+
+    inline auto empty_wait_task() noexcept->bool{ return m_refcnt.load(std::memory_order_acquire)==0 && m_engine.empty_io();}
+
+    inline auto set_stop_cb(stop_cb cb) noexcept->void{ m_stop_cb = cb;}
 
 private:
-    CORO_ALIGN engine   m_engine;
+    CORO_ALIGN engine   m_engine;//促使独占缓存行-解决伪共享
     unique_ptr<jthread> m_job;
     ctx_id              m_id;
 
     // TODO[lab2b]: Add more member variables if you need
+    std::atomic<size_t> m_refcnt{0};
+    stop_cb m_stop_cb;
 };
 
 inline context& local_context() noexcept

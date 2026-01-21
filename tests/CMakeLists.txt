@@ -1,18 +1,18 @@
 include(GoogleTest)
 
-file(GLOB_RECURSE TINYCORO_TEST_SOURCES "${PROJECT_SOURCE_DIR}/tests/*test.cpp")
+file(GLOB_RECURSE TINYCORO_TEST_SOURCES "${PROJECT_SOURCE_DIR}/tests/*test.cpp")#使用file查找文件
 
-add_custom_target(build-tests COMMAND ${CMAKE_CTEST_COMMAND} --show-only)
+add_custom_target(build-tests COMMAND ${CMAKE_CTEST_COMMAND} --show-only)#定义测试目标？
 add_custom_target(check-tests COMMAND ${CMAKE_CTEST_COMMAND} --verbose)
 
 foreach (tinycoro_test_source ${TINYCORO_TEST_SOURCES})
-  get_filename_component(tinycoro_test_filename ${tinycoro_test_source} NAME)
-  string(REPLACE ".cpp" "" tinycoro_test_name ${tinycoro_test_filename})
-  add_executable(${tinycoro_test_name} EXCLUDE_FROM_ALL ${tinycoro_test_source})
-  add_dependencies(build-tests ${tinycoro_test_name})
+  get_filename_component(tinycoro_test_filename ${tinycoro_test_source} NAME)#获取文件名
+  string(REPLACE ".cpp" "" tinycoro_test_name ${tinycoro_test_filename})#替换后缀
+  add_executable(${tinycoro_test_name} EXCLUDE_FROM_ALL ${tinycoro_test_source})#添加可执行
+  add_dependencies(build-tests ${tinycoro_test_name})#添加依赖
   add_dependencies(check-tests ${tinycoro_test_name})
 
-  gtest_discover_tests(${tinycoro_test_name}
+  gtest_discover_tests(${tinycoro_test_name}#自动发现测试用例并注册到 CTest。
     EXTRA_ARGS
     --gtest_color=auto
     --gtest_output=xml:${CMAKE_BINARY_DIR}/tests/${tinycoro_test_name}.xml
@@ -23,21 +23,22 @@ foreach (tinycoro_test_source ${TINYCORO_TEST_SOURCES})
     TIMEOUT 120
   )
 
-  target_link_libraries(${tinycoro_test_name} ${PROJECT_NAME} gtest)
+  target_link_libraries(${tinycoro_test_name} ${PROJECT_NAME} gtest)#链接gtest库
   if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    target_compile_options(${tinycoro_test_name} PRIVATE "-g")
+    target_compile_options(${tinycoro_test_name} PRIVATE "-g")#编译选项
   endif()
   if(ENABLE_COMPILE_OPTIMIZE)
     target_compile_options(${tinycoro_test_name} PUBLIC -O3)
   endif()
 
-  # Set test target properties and dependencies.
+  # Set test target properties and dependencies.输出到当前cmake执行路径下的test路径
   set_target_properties(${tinycoro_test_name}
     PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
     COMMAND ${tinycoro_test_name}
-  )
+  )#可执行文件输出到目录
 
+  #自定义的构建目标
   string(REPLACE "_test" "" tinycoro_test_command ${tinycoro_test_name})
   add_custom_target(build-${tinycoro_test_command}
     COMMAND echo "build ${tinycoro_test_command} test..."

@@ -30,13 +30,15 @@ include(GenerateExportHeader)
 include(CMakeDependentOption)
 include(cmake/env.cmake)
 
+#CMAKE_BINARY_DIR-cmake执行路径，${PROJECT_SOURCE_DIR}是顶层cmake的路径
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY
-${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
+${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})#lib
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY
 ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY
-${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_BINDIR})
+${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_BINDIR})#bin
 
+#${PROJECT_BINARY_DIR}当前cmake的路径
 set(SRC_INCLUDE_DIR 
     "${PROJECT_SOURCE_DIR}/include"
     "${PROJECT_BINARY_DIR}/include"
@@ -48,9 +50,9 @@ set(THIRD_PARTY_INCLUDE_DIR
     "${PROJECT_SOURCE_DIR}/third_party/benchmark/include")
 
 option(ENABLE_UNIT_TESTS "Enable unit tests" ON)
-option(ENABLE_DEBUG_MODE "Enable debug mode" OFF)
+option(ENABLE_DEBUG_MODE "Enable debug mode" ON)
 option(ENABLE_BUILD_SHARED_LIBS "Enable build shared libs" OFF)
-cmake_dependent_option(ENABLE_COMPILE_OPTIMIZE "Enable compile options -O3" ON "NOT ENABLE_DEBUG_MODE" OFF)
+cmake_dependent_option(ENABLE_COMPILE_OPTIMIZE "Enable compile options -O3" ON "NOT ENABLE_DEBUG_MODE" OFF)#有条件的option
 
 set(BUILD_SHARED_LIBS ${ENABLE_BUILD_SHARED_LIBS} CACHE INTERNAL "")
 
@@ -101,22 +103,22 @@ endif()
 
 add_subdirectory(third_party)
 add_subdirectory(src)
-configure_file(${PROJECT_SOURCE_DIR}/config/config.h.in ${PROJECT_SOURCE_DIR}/config/config.h @ONLY)
+configure_file(${PROJECT_SOURCE_DIR}/config/config.h.in ${PROJECT_SOURCE_DIR}/config/config.h @ONLY)#配置文件
 
 add_library(${PROJECT_NAME} ${TINYCORO_SOURCE_FILES})
 set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX PREFIX "" VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-      target_compile_options(${PROJECT_NAME} PRIVATE "-g")
+      target_compile_options(${PROJECT_NAME} PRIVATE "-g")#编译选项
 endif()
 if(ENABLE_COMPILE_OPTIMIZE)
   target_compile_options(${PROJECT_NAME} PUBLIC -O3)
 endif()
 target_compile_definitions(${PROJECT_NAME} PRIVATE "$<$<CONFIG:DEBUG>:DEBUG>")
-target_compile_definitions(${PROJECT_NAME} PRIVATE "$<$<CONFIG:RELEASE>:RELEASE>")
+target_compile_definitions(${PROJECT_NAME} PRIVATE "$<$<CONFIG:RELEASE>:RELEASE>")#编译宏
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
 target_include_directories(${PROJECT_NAME} PUBLIC ${SRC_INCLUDE_DIR} ${THIRD_PARTY_INCLUDE_DIR})
-target_link_libraries(${PROJECT_NAME} PRIVATE ${URING_PATH} pthread)
-generate_export_header(${PROJECT_NAME} BASE_NAME CORO EXPORT_FILE_NAME include/coro/export.hpp)
+target_link_libraries(${PROJECT_NAME} PRIVATE ${URING_PATH} pthread)#链接库
+generate_export_header(${PROJECT_NAME} BASE_NAME CORO EXPORT_FILE_NAME include/coro/export.hpp)#导出头
 
 if(ENABLE_UNIT_TESTS)
   enable_testing()

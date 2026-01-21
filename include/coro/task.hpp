@@ -43,20 +43,64 @@ class task;
 
 namespace detail
 {
-struct promise_base
+
+enum class coro_state:uint8_t{
+    normal,
+    detach,
+    none
+};
+
+struct promise_base//基类非模板
 {
+    struct my_awaiter
+    {
+        friend promise_base;
+
+        constexpr bool await_ready()const noexcept{//constexpr 和 noexcept的作用是？，什么时候使用这两
+            return false;
+        }
+
+        //模板函数，因为可能接收任意类型的handle--挂起本协程，返回父协程
+        template <typename promise_type>
+        std::coroutine_handle<> await_suspend(std::coroutine_handle<promise_type> awaiting_coroutine) noexcept{//为什么这里要加上promise_base
+            auto& promise = awaiting_coroutine.promise();
+            if(promise.m_coroutine)
+                return promise.m_coroutine;
+            
+            // awaiting_coroutine.destroy();
+            
+            return std::noop_coroutine();
+        }
+
+        constexpr void await_resume() const noexcept{}
+    };
+    
     promise_base() noexcept = default;
     ~promise_base()         = default;
 
     constexpr auto initial_suspend() noexcept { return std::suspend_always{}; }
 
-    [[CORO_TEST_USED(lab1)]] auto final_suspend() noexcept -> std::suspend_always
+    [[CORO_TEST_USED(lab1)]] auto final_suspend() noexcept -> my_awaiter
     {
         // TODO[lab1]: Add you codes
         // Return suspend_always is incorrect,
         // so you should modify the return type and define new awaiter to return
-        return {};
+        return my_awaiter{};
     }
+
+    auto continuation(std::coroutine_handle<> continuation)noexcept ->void{
+        m_coroutine = continuation;
+    }
+    
+    inline auto set_state(coro_state state) -> void { m_state = state; }
+
+    inline auto get_state() -> coro_state { return m_state; }
+
+    inline auto is_detach() -> bool { return m_state == coro_state::detach; }
+
+    std::coroutine_handle<> m_coroutine{nullptr};
+
+    coro_state m_state{coro_state::normal};
 
 #ifdef ENABLE_MEMORY_ALLOC
     void* operator new(std::size_t size)
@@ -76,12 +120,12 @@ public:
 #endif // DEBUG
 };
 
-template<typename return_type>
+template<typename return_type>//模板类，需要类型才知道怎么存储返回值
 struct promise final : public promise_base, public container<return_type>
 {
 public:
     using task_type        = task<return_type>;
-    using coroutine_handle = std::coroutine_handle<promise<return_type>>;
+    using coroutine_handle = std::coroutine_handle<promise<return_type>>;//需要知道promise类型才能正确通过句柄访问promise
 
 #ifdef DEBUG
     template<typename... Args>
@@ -99,9 +143,9 @@ public:
     promise& operator=(promise&& other) = delete;
     ~promise()                          = default;
 
-    auto get_return_object() noexcept -> task_type;
+    auto get_return_object() noexcept -> task_type;//创建怎么样一个task
 
-    auto unhandled_exception() noexcept -> void
+    auto unhandled_exception() noexcept -> void//协程的异常捕获，还没看！
     {
         this->set_exception();
     }
@@ -152,6 +196,7 @@ private:
 
 } // namespace detail
 
+//对模板还是有点闷，现在这个task相当于没有用到之前的promise吗
 template<typename return_type>
 class [[CORO_AWAIT_HINT]] task
 {
@@ -162,13 +207,17 @@ public:
 
     struct awaitable_base
     {
-        awaitable_base(coroutine_handle coroutine) noexcept : m_coroutine(coroutine) {}
+        awaitable_base(coroutine_handle coroutine) noexcept : m_coroutine(coroutine) {}//传的是所持有task的句柄
 
         auto await_ready() const noexcept -> bool { return !m_coroutine || m_coroutine.done(); }
 
         auto await_suspend(std::coroutine_handle<> awaiting_coroutine) noexcept -> std::coroutine_handle<>
         {
+            auto & promise = m_coroutine.promise();
+            
             // TODO[lab1]: Add you codes
+            promise.continuation(awaiting_coroutine);
+            // m_coroutine.promise().m_coroutine = awaiting_coroutine;
             return m_coroutine;
         }
 
@@ -211,7 +260,7 @@ public:
      */
     auto is_ready() const noexcept -> bool { return m_coroutine == nullptr || m_coroutine.done(); }
 
-    auto resume() -> bool
+    auto resume() -> bool   //有什么用？
     {
         if (!m_coroutine.done())
         {
@@ -234,7 +283,10 @@ public:
 
     [[CORO_TEST_USED(lab1)]] auto detach() -> void
     {
-        // TODO[lab1]: Add you codes
+        assert(m_coroutine != nullptr && "detach func expected no-nullptr coroutine_handler");
+        auto& promise = m_coroutine.promise();
+        promise.set_state(detail::coro_state::detach);//promsie对象已与task对象断开
+        m_coroutine = nullptr;
     }
 
     auto operator co_await() const& noexcept
@@ -278,6 +330,20 @@ using coroutine_handle = std::coroutine_handle<detail::promise_base>;
 [[CORO_TEST_USED(lab1)]] inline auto clean(std::coroutine_handle<> handle) noexcept -> void
 {
     // TODO[lab1]: Add you codes
+    // handle.detach();
+    auto specific_handle = coroutine_handle::from_address(handle.address());
+    auto & promise = specific_handle.promise();
+    switch (promise.get_state())
+    {
+    case detail::coro_state::detach:
+        /* code */
+        handle.destroy();
+        break;
+    
+    default:
+        break;
+    }
+        // handle.destroy();
 }
 
 namespace detail

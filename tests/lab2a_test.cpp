@@ -128,6 +128,7 @@ TEST_F(EngineTest, InitStateCase)
 }
 
 // test submit detach task but exec by user
+//测试提交task
 TEST_F(EngineTest, ExecOneDetachTaskByUser)
 {
     auto task = func(m_vec, 1);
@@ -374,7 +375,7 @@ TEST_F(EngineTest, LastSubmitTaskToEngine)
     auto t1 = std::thread(
         [&]()
         {
-            m_engine.poll_submit();
+            m_engine.poll_submit();//让io_uring处理io事件，是应该阻塞才对的，通过eventfd唤醒
             m_vec[0] = 1;
             ASSERT_TRUE(m_engine.ready());
             ASSERT_EQ(m_engine.num_task_schedule(), 1);

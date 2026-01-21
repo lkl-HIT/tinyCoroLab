@@ -9,7 +9,7 @@ using namespace coro;
 task<> session(int fd)
 {
     char buf[BUFFLEN] = {0};
-    auto conn         = io::net::tcp::tcp_connector(fd);
+    auto conn         = io::net::tcp::tcp_connector(fd);//connector对象，维护awaitable的读写函数
     int  ret          = 0;
 
     while ((ret = co_await conn.read(buf, BUFFLEN)) > 0)
@@ -31,7 +31,7 @@ task<> server(int port)
     int client_fd;
     while ((client_fd = co_await server.accept()) > 0)
     {
-        submit_to_scheduler(session(client_fd));
+        submit_to_scheduler(session(client_fd));//提交节点任务
     }
     log::info("server stop in {}", port);
 }

@@ -17,6 +17,7 @@
 
 #include "coro/comp/mutex_guard.hpp"
 #include "coro/detail/types.hpp"
+#include "coro/context.hpp"
 
 namespace coro
 {
@@ -44,24 +45,55 @@ class context;
 class mutex
 {
     // Just make lock_guard() compile success
-    struct guard_awaiter : detail::noop_awaiter
+public:    
+
+    struct awaiter: public detail::noop_awaiter{
+        awaiter(context& ctx, mutex* mtx)noexcept: m_ctx(ctx),m_mtx(mtx){}
+        
+        auto await_ready() noexcept -> bool{return false;}
+
+        auto await_suspend(std::coroutine_handle<> h) noexcept -> bool;
+
+        auto await_resume() noexcept -> void{m_ctx.unregister_wait();}
+
+        std::coroutine_handle<> m_coro_handle;
+        context& m_ctx;
+        mutex* m_mtx;
+        awaiter* m_next;
+    };
+
+    struct guard_awaiter : public awaiter
     {
-        guard_awaiter(mutex& m) noexcept : mtx(m) {}
-        auto   await_resume() -> detail::lock_guard<mutex> { return detail::lock_guard<mutex>(mtx); }
-        mutex& mtx;
+        guard_awaiter(context& ctx, mutex* mtx) noexcept : awaiter(ctx,mtx){}
+        auto   await_resume() -> detail::lock_guard<mutex> { 
+            awaiter::await_resume();
+            return detail::lock_guard<mutex>(*m_mtx); //包装了一个引用变量，析构的时候自动通过引用变量调用unlock方法
+        }
     };
 
 public:
     mutex() noexcept {}
     ~mutex() noexcept {}
 
-    auto try_lock() noexcept -> bool { return {}; }
+    auto try_lock() noexcept -> bool { return !m_state.exchange(true,std::memory_order_acq_rel); }
 
-    auto lock() noexcept -> detail::noop_awaiter { return {}; };
+    auto lock() noexcept -> awaiter { 
+        // m_state.store(true,std::memory_order_acq_rel);
+        return awaiter{local_context(),this}; 
+    };
 
-    auto unlock() noexcept -> void {};
+    auto unlock() noexcept -> void {
+        if(unregister_await()) m_state.store(false,std::memory_order_release);//解锁时候FIFO取出等待协程，如果实在没有就真的解锁
+    };
 
-    auto lock_guard() noexcept -> guard_awaiter { return {*this}; };
+    auto lock_guard() noexcept -> guard_awaiter { return guard_awaiter{local_context(),this}; };
+
+    auto unregister_await() noexcept -> bool;
+
+    auto register_await(awaiter* m_await) noexcept -> bool;
+
+    std::atomic_bool m_state{false};
+    std::atomic<awaiter*> m_await_list{nullptr};
 };
 
 }; // namespace coro

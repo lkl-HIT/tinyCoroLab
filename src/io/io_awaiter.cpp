@@ -54,13 +54,13 @@ namespace tcp
 tcp_accept_awaiter::tcp_accept_awaiter(int listenfd, int io_flag, int sqe_flag) noexcept
 {
     m_info.type = io_type::tcp_accept;
-    m_info.cb   = &tcp_accept_awaiter::callback;
+    m_info.cb   = &tcp_accept_awaiter::callback;//设定回调
 
     // FIXME: this isn't atomic, maybe cause bug?
-    io_uring_sqe_set_flags(m_urs, sqe_flag);
-    io_uring_prep_accept(m_urs, listenfd, nullptr, &len, io_flag);
-    io_uring_sqe_set_data(m_urs, &m_info); // old uring version need set data after prep
-    local_engine().add_io_submit();
+    io_uring_sqe_set_flags(m_urs, sqe_flag);//设置sqe标志位
+    io_uring_prep_accept(m_urs, listenfd, nullptr, &len, io_flag);//准备accept请求
+    io_uring_sqe_set_data(m_urs, &m_info); // old uring version need set data after prep将info指针注册到io_uring的sqe对应的usr_data字段中，事件完成会将usr_data字段拷贝到cqe的usr_data字段
+    local_engine().add_io_submit();//提交到请求队列
 }
 
 auto tcp_accept_awaiter::callback(io_info* data, int res) noexcept -> void

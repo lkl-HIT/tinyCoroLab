@@ -41,7 +41,7 @@ namespace net
  */
 namespace tcp
 {
-class tcp_accept_awaiter : public detail::base_io_awaiter
+class tcp_accept_awaiter : public detail::base_io_awaiter //继承了一个基本的awaitor对象-获取sqe，存储一些io信息
 {
 public:
     tcp_accept_awaiter(int listenfd, int io_flag = 0, int sqe_flag = 0) noexcept;

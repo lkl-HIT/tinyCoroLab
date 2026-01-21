@@ -28,7 +28,7 @@ class context;
 };
 
 /**
- * @brief Welcome to tinycoro lab2a, in this part you will build the heart of tinycoro����engine by
+ * @brief Welcome to tinycoro lab2a, in this part you will build the heart of tinycoro����engine by
  * modifing engine.hpp and engine.cpp, please ensure you have read the document of lab2a.
  *
  * @warning You should carefully consider whether each implementation should be thread-safe.
@@ -166,18 +166,22 @@ public:
     inline auto get_uring() noexcept -> uring_proxy& { return m_upxy; }
 
     // TODO[lab2a]: Add more function if you need
-
+    inline auto wakeup() noexcept -> void {m_upxy.write_eventfd(1);}//有个问题，在没初始化的时候wakeup会崩溃的
 private:
     uint32_t    m_id;
     uring_proxy m_upxy;
 
-    // store task handle
+    // store task handle-atomic_queue，第三方库，高性能无锁队列
+    std::mutex task_queue_lock;
     mpmc_queue<coroutine_handle<>> m_task_queue; // You can replace it with another data structure
 
-    // used to fetch cqe entry
+    // used to fetch cqe entry 用来存储 io_uring cqe 的数组m_urc
     array<urcptr, config::kQueCap> m_urc;
 
     // TODO[lab2a]: Add more member variables if you need
+    atomic<size_t> m_pending_io_cnt{0};
+    atomic<size_t> m_running_io_cnt{0};
+    atomic<size_t> m_task_sche{0};
 };
 
 /**

@@ -43,7 +43,7 @@ struct global_info
 #endif
 };
 
-inline thread_local local_info linfo;
+inline thread_local local_info linfo;//inline变量解决了头文件变量多重定义的问题
 inline global_info             ginfo;
 
 // init global info
